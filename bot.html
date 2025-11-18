@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bot Redirect Checker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            padding-top: 40px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .box {
+            width: 750px;
+            background: white;
+            padding: 25px;
+            border-radius: 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        input, button {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            background: #007bff;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+        }
+
+        th {
+            background: #222;
+            color: white;
+        }
+
+        .pass {
+            background: #d7ffd7;
+            color: #098b09;
+            padding: 5px 8px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .fail {
+            background: #ffdada;
+            color: #c40000;
+            padding: 5px 8px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .msg {
+            padding: 8px 10px;
+            border-radius: 5px;
+            margin-top: 6px;
+            display: inline-block;
+        }
+
+        .msg-ok {
+            background: #e8ffe8;
+            color: #077a07;
+        }
+
+        .msg-warn {
+            background: #ffe8e8;
+            color: #a10000;
+        }
+    </style>
+</head>
+
+<body>
+<div class="box">
+    <h2>Bot Redirect Checker</h2>
+    <p>See if Googlebot, Bingbot, etc. are redirected differently than real users.</p>
+
+    <input id="urlInput" placeholder="https://example.com" />
+    <button onclick="check()">Check</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+async function check() {
+    const url = document.getElementById("urlInput").value;
+    const resultDiv = document.getElementById("result");
+    resultDiv.innerHTML = "<b>Checking...</b>";
+
+    try {
+        const res = await fetch(`http://127.0.0.1:8000/check?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+
+        let html = `
+            <h3>Cloaking Test: 
+                <span class="${data.cloaking_status === 'PASS' ? 'pass' : 'fail'}">
+                    ${data.cloaking_status}
+                </span>
+            </h3>
+        `;
+
+        const normalFinal = data.results["Normal User"].final_url;
+
+        html += `
+            <table>
+                <tr>
+                    <th>Bot</th>
+                    <th>Final URL</th>
+                    <th>Redirect Summary</th>
+                    <th>Message</th>
+                </tr>
+        `;
+
+        for (let bot in data.results) {
+            let r = data.results[bot];
+
+            let redirectCount = r.redirects.length - 1;
+
+            let message = "";
+
+            if (bot === "Normal User") {
+                message = `<span class="msg msg-ok">This is the baseline</span>`;
+            } 
+            else if (r.final_url === normalFinal) {
+                message = `<span class="msg msg-ok">${bot} is NOT redirected differently</span>`;
+            } 
+            else {
+                message = `<span class="msg msg-warn">${bot} IS redirected differently!</span>`;
+            }
+
+            let summary =
+                redirectCount === 0
+                ? "No redirects"
+                : `${redirectCount} redirect(s)`;
+
+            html += `
+                <tr>
+                    <td><b>${bot}</b></td>
+                    <td>${r.final_url}</td>
+                    <td>${summary}</td>
+                    <td>${message}</td>
+                </tr>
+            `;
+        }
+
+        html += "</table>";
+
+        resultDiv.innerHTML = html;
+
+    } catch (err) {
+        resultDiv.innerHTML = "<b>Error:</b> " + err;
+    }
+}
+</script>
+
+</body>
+</html>
